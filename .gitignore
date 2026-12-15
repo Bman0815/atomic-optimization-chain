@@ -1,0 +1,14 @@
+# Local machine configuration & runtime state (never commit private settings or logs)
+config/chain.env
+run/
+tasks/
+docs-state/
+journal/
+workspace/
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+.DS_Store

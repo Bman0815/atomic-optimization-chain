@@ -1,0 +1,26 @@
+[Unit]
+Description=Atomic Optimisation Chain driver (kette_driver.sh -> kette_batch.sh or kette_strands.sh)
+Documentation=file://%h/atomic-optimization-chain/README.md
+
+# Install:
+#   cp examples/kette-driver.service ~/.config/systemd/user/kette-driver.service
+#   systemctl --user edit kette-driver.service   # set CHAIN_ROOT below to your install path
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now kette-driver.service
+#   systemctl --user status kette-driver.service
+#
+# Optional: kette_watch.sh restarts this unit when the queue is non-empty and no driver is
+# running; without the unit it falls back to `nohup kette_driver.sh &`.
+
+[Service]
+Type=simple
+Environment=CHAIN_ROOT=%h/atomic-optimization-chain
+WorkingDirectory=%h/atomic-optimization-chain
+ExecStart=/bin/bash %h/atomic-optimization-chain/scripts/kette_driver.sh
+Restart=on-failure
+RestartSec=30
+# Stop cleanly: the driver finishes the current task, then exits.
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=default.target
