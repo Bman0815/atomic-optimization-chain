@@ -45,10 +45,33 @@ case "${1:-}" in
       exit 0
     fi
     echo "SELFTEST FAILED"; cat "$a" "$b"; rm -f "$a" "$b" "$lf"; exit 1 ;;
+
+  --job)
+    JID="${2:-}"
+    [ -n "$JID" ] || { echo "Usage: boxlock.sh --job <JOB_ID>" >&2; exit 2; }
+    JDIR="$CHAIN_RUN_DIR/boxlock-jobs"
+    PIDF="$JDIR/$JID.pid"
+    RCF="$JDIR/$JID.rc"
+    LOGF="$JDIR/$JID.log"
+    [ -f "$PIDF" ] || [ -f "$RCF" ] || { echo "Unknown boxlock job: $JID" >&2; exit 2; }
+    while [ ! -f "$RCF" ]; do
+      if [ -f "$PIDF" ]; then
+        JPID=$(cat "$PIDF" 2>/dev/null || true)
+        [ -n "$JPID" ] && ! kill -0 "$JPID" 2>/dev/null && break
+      fi
+      sleep 1
+    done
+    RC=$(cat "$RCF" 2>/dev/null || echo 1)
+    [ -f "$LOGF" ] && tail -n 40 "$LOGF"
+    echo "rc=$RC log=$LOGF"
+    exit "$RC" ;;
 esac
+
+BG_MODE=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --bg)     BG_MODE=1; WAIT=0; shift ;;
     --wait)   WAIT="$2"; shift 2 ;;
     --posten) POSTEN="$2"; shift 2 ;;
     --)       shift; break ;;
@@ -57,6 +80,22 @@ while [ $# -gt 0 ]; do
 done
 CMD="${*:-}"
 [ -n "$CMD" ] || { echo "boxlock.sh: missing command" >&2; exit 2; }
+
+if [ "$BG_MODE" = "1" ]; then
+  JDIR="$CHAIN_RUN_DIR/boxlock-jobs"
+  mkdir -p "$JDIR"
+  JID="${POSTEN}-$(date '+%Y%m%d-%H%M%S')-$$"
+  LOGF="$JDIR/$JID.log"
+  PIDF="$JDIR/$JID.pid"
+  RCF="$JDIR/$JID.rc"
+  (
+    BOXLOCK_FILE="$BOXF" WAIT=0 "$0" --wait 0 --posten "$POSTEN" -- "$CMD" >"$LOGF" 2>&1
+    echo $? > "$RCF"
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! > "$PIDF"
+  echo "job=$JID log=$LOGF"
+  exit 0
+fi
 case "$WAIT" in ''|*[!0-9]*) echo "boxlock.sh: --wait must be an integer (0 = unlimited)" >&2; exit 2 ;; esac
 
 tmp_body=$(mktemp /tmp/.boxlock.XXXXXX.sh)
